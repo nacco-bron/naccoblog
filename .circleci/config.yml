@@ -1,4 +1,5 @@
 version: 2.1
+
 jobs:
   build:
     docker:
@@ -7,19 +8,44 @@ jobs:
     steps:
       - checkout
       - run:
-          name: "Check tool versions"
-          command: |
-            hugo version
-            node --version
-            firebase --version
-      - run:
-          command: hugo
           name: "Run Hugo"
+          command: hugo
+      - persist_to_workspace:
+          root: .
+          paths:
+            - public
+            - firebase.json
+            - .firebaserc
+
+  deploy:
+    docker:
+      - image: cimg/node:24.0
+    working_directory: ~/project
+    steps:
+      - attach_workspace:
+          at: .
+      - run:
+          name: "Install Firebase CLI"
+          command: |
+            sudo npm install -g firebase-tools
+            firebase --version
       - run:
           name: "Deploy to Firebase Hosting"
           command: |
-            if [ "$CIRCLE_BRANCH" = "master" ]; then
-              firebase deploy --token "$FIREBASE_TOKEN"
-            else
-              echo "Skip deployment: $CIRCLE_BRANCH"
-            fi
+            unset FIREBASE_TOKEN
+            umask 077
+            export GOOGLE_APPLICATION_CREDENTIALS="$(mktemp)"
+            trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+            firebase deploy --only hosting --non-interactive
+
+workflows:
+  build_and_deploy:
+    jobs:
+      - build
+      - deploy:
+          requires:
+            - build
+          filters:
+            branches:
+              only: master
