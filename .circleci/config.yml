@@ -9,6 +9,11 @@ jobs:
       - run:
           command: hugo
           name: "Run Hugo"
-      - deploy:
-          branch: master
-          command: firebase deploy --token "$FIREBASE_TOKEN"
+      - run:
+          name: "Deploy to Firebase Hosting"
+          command: |
+            if [ "$CIRCLE_BRANCH" = "master" ]; then
+              firebase deploy --token "$FIREBASE_TOKEN"
+            else
+              echo "Skip deployment: $CIRCLE_BRANCH"
+            fi
