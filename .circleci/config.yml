@@ -7,6 +7,12 @@ jobs:
     steps:
       - checkout
       - run:
+          name: "Check tool versions"
+          command: |
+            hugo version
+            node --version
+            firebase --version
+      - run:
           command: hugo
           name: "Run Hugo"
       - run:
